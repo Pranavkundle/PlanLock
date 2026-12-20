@@ -28,7 +28,7 @@ No Code0 suggestion was merged blindly. Each answer was checked against the file
 
 - **Asked Code0:** *In this PlanLock repo, which file defines legal plan status transitions? Can a plan jump from draft to verified? Cite the function names.*
 - **Code0 did:** Listed repos, searched, read `workflow.js` and `Plan.js`.
-- **Code0 said:** Transitions live in `planlock/server/src/services/workflow.js` as `TRANSITIONS`. Functions: `canTransition(from, to)` and `assertTransition(from, to)` (409 when illegal). `draft → verified` is **not** allowed; the chain is `draft → in_review → approved → in_progress → pending_verification → verified`.
+- **Code0 said:** Transitions live in `server/src/services/workflow.js` as `TRANSITIONS`. Functions: `canTransition(from, to)` and `assertTransition(from, to)` (409 when illegal). `draft → verified` is **not** allowed; the chain is `draft → in_review → approved → in_progress → pending_verification → verified`.
 - **Independently verified:** Opened `server/src/services/workflow.js`. `TRANSITIONS.draft` is only `["in_review"]`. `verified` and `rejected` have empty arrays. Controllers call `assertTransition` rather than assigning `status` to an arbitrary string.
 - **Kept:** This model as the source of truth. No code change.
 
@@ -37,7 +37,7 @@ No Code0 suggestion was merged blindly. Each answer was checked against the file
 ## 3. Scope drift (`computeScopeDrift`)
 
 - **Asked Code0:** *How does computeScopeDrift treat extra files vs missing planned files? Which statuses are unknown, none, and detected?*
-- **Code0 did:** Read `planlock/server/src/services/scopeDrift.js`.
+- **Code0 did:** Read `server/src/services/scopeDrift.js`.
 - **Code0 said:** Extra files (actual not in planned) set status `"detected"` and are blocking. Missing planned files go into `missingFiles` and **do not** change status. `unknown` if no actual files; `none` if actual exist and extra is empty; `detected` if extra length > 0. Also named `normalizePath` and `uniqueNormalized`.
 - **Independently verified:** `scopeDrift.js` lines 36–43 match that table. Unit tests in `server/tests/scopeDrift.test.js` assert the same split (extra = drift, missing = warning).
 - **Kept:** The product rule “extra files block verify; missing files are warnings.” No code change.
@@ -51,22 +51,22 @@ No Code0 suggestion was merged blindly. Each answer was checked against the file
 - **Code0 said:** Two places, both **HTTP 403**: `reviewPlan` (lines 160–165) and `verifyPlan` (lines 284–289). Reviewer role is required first; then `idsEqual` rejects the author.
 - **Independently verified:** Those line numbers match `planController.js` today:
 
-```160:165:planlock/server/src/controllers/planController.js
-const reviewPlan = asyncHandler(async (req, res) => {
-  const plan = await loadPlanOr404(req.params.id);
-  if (req.user.role !== "reviewer") throw new HttpError(403, "Only reviewers can approve or reject plans");
-  if (idsEqual(plan.author._id, req.user._id)) {
-    throw new HttpError(403, "You cannot review your own plan");
-  }
+`server/src/controllers/planController.js` (`reviewPlan`):
+
+```js
+if (req.user.role !== "reviewer") throw new HttpError(403, "Only reviewers can approve or reject plans");
+if (idsEqual(plan.author._id, req.user._id)) {
+  throw new HttpError(403, "You cannot review your own plan");
+}
 ```
 
-```284:289:planlock/server/src/controllers/planController.js
-const verifyPlan = asyncHandler(async (req, res) => {
-  const plan = await loadPlanOr404(req.params.id);
-  if (req.user.role !== "reviewer") throw new HttpError(403, "Only reviewers can mark a plan verified");
-  if (idsEqual(plan.author._id, req.user._id)) {
-    throw new HttpError(403, "You cannot verify your own plan");
-  }
+`verifyPlan`:
+
+```js
+if (req.user.role !== "reviewer") throw new HttpError(403, "Only reviewers can mark a plan verified");
+if (idsEqual(plan.author._id, req.user._id)) {
+  throw new HttpError(403, "You cannot verify your own plan");
+}
 ```
 
 Code0’s snippet used `plan.author._id`; after `.populate("author")` the runtime value is `plan.author._id`. Behaviour is the same.
@@ -92,6 +92,6 @@ Code0’s snippet used `plan.author._id`; after `.populate("author")` the runtim
 ## How to replay
 
 1. Install CodeZero in **VS Code** (`frigga.code0`).
-2. Open the `planlock` folder, sign in with Frigga, add this repository.
+2. Open this repository in VS Code, sign in with Frigga, add it to CodeZero.
 3. Set **AI Provider → OpenRouter** (or a CLI you have actually logged into).
 4. Ask the four questions above and compare answers with `workflow.js`, `scopeDrift.js`, and `planController.js`.
